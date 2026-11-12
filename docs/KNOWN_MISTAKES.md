@@ -342,3 +342,12 @@ mastery. Wrong. The owner showed 9,671 Pyrite made giving 11,702 mastery =
 x1.21, which is the event's +10% times Stew's +10%. Mastery per craft is the
 1.45 output times every active mastery boost, Stew included. Never drop Stew
 from a craft plan again.
+
+## "PSA" is two questlines in the data (2026-11-12)
+
+PSA is Problems Start Arising I-V, then it continues as **Pirates Start
+Arriving VI onwards** (buddy.farm links V -> Pirates Start Arriving VI). Treat
+both lines as one when the owner says PSA. We once "corrected" a right answer
+by deciding Pirates Start Arriving was a different questline. Witch's sheet
+numbers PSA as Parts 1-29 plus Boats 1-4; its silver asks (5T Part 3, 3T each
+Parts 19-20) are offset by 500B rewards in Parts 6, 8, 12, 14 and 18.
