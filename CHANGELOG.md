@@ -5,6 +5,25 @@ changed and why, not a diff. See git log for the actual diffs (this project
 started tracking git history 2026-09-02; everything before that is
 reconstructed from the Codex chat transcript only).
 
+## 2026-12-01 — More new quests and items
+
+- 2 quests (2,608 → 2,610): Paws To Write A Letter I-II, the winter letter
+  event (ends 2027-01-01).
+- 8 items (454 → 462): Warm Hat, Warm Socks, Warm Sweater, Letter to North
+  Pole, White Elephant Bag, White Elephant Buddy Doll, Voucher Bag 01,
+  Holiday Cheer Bundle 02. `data/item-info.js` now 1,600 items.
+- The live site counts visits with GoatCounter (no cookies, nothing shown).
+
+## 2026-11-27 — New quests and items from the game
+
+- `data/main-quests.js`: 45 new quests from Buddy's Almanac (2,563 → 2,608),
+  8 new lines - The Leaf and Ladle, Full of Thanks, Last Minute Turkey,
+  Pining For Pumpkin, Ma's Favorite Things, Mining Makes Meals Mmmm,
+  Reliving the Past, The Spirit of Delicacy - plus Knowledge is Power II-IV.
+- `data/extra-items.js` 441 → 454 items (Glass Gem Corn, Mashed Potatoes,
+  Miner's Delight, Ocarina, Library Card, ...); `data/item-info.js` refreshed.
+- Raw captures kept as `raw/buddy-*-2026-11-27.json`.
+
 ## 2026-11-12 — Meals count as owned; full-amounts switch on the tracker
 
 - Meals were captured but never counted: the capture files them under
