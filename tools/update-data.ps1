@@ -26,7 +26,6 @@ $Sources = [ordered]@{
     "cooking_recipe_items.json" = "$ExtBase/cooking_recipe_items.json"
     "xp.json"                = "$ExtBase/xp.json"
 }
-$MarketUrl = "https://farmrpg-pricecheck.free.nf/prices2.json"
 
 function Save-Raw([string]$Name, [string]$Content) {
     # only ever write things that parse as JSON - never poison raw\ with HTML
@@ -52,48 +51,6 @@ function Get-GitHub([string]$Url) {
     }
 }
 
-# The pricecheck host fronts downloads with a JS challenge: it sets a __test cookie
-# computed as hex(AES-128-CBC-decrypt(c, key=a, iv=b)) then reloads with ?i=1.
-# We replicate exactly what the page's slowAES.decrypt(c, 2, a, b) does.
-function Get-Market {
-    for ($attempt = 0; $attempt -lt 3; $attempt++) {
-        try {
-            $first = Invoke-WebRequest -Uri $MarketUrl -UseBasicParsing -TimeoutSec 90 `
-                -Headers @{ "User-Agent" = "Mozilla/5.0" }
-            $m = [regex]::Matches($first.Content, 'toNumbers\("([0-9a-f]+)"\)')
-            if ($m.Count -lt 3) {
-                if ($first.Content.TrimStart().StartsWith("{")) { return $first.Content }  # no challenge today
-                throw "challenge page in unexpected format"
-            }
-            $hexToBytes = { param($s)
-                $o = New-Object byte[] ($s.Length / 2)
-                for ($i = 0; $i -lt $o.Length; $i++) { $o[$i] = [Convert]::ToByte($s.Substring($i * 2, 2), 16) }
-                , $o
-            }
-            $aes = [System.Security.Cryptography.Aes]::Create()
-            $aes.Mode = [System.Security.Cryptography.CipherMode]::CBC
-            $aes.Padding = [System.Security.Cryptography.PaddingMode]::None
-            $aes.Key = & $hexToBytes $m[0].Groups[1].Value
-            $aes.IV = & $hexToBytes $m[1].Groups[1].Value
-            $dec = $aes.CreateDecryptor()
-            $cipher = & $hexToBytes $m[2].Groups[1].Value
-            $plain = $dec.TransformFinalBlock($cipher, 0, $cipher.Length)
-            $cookie = ($plain | ForEach-Object { $_.ToString("x2") }) -join ""
-
-            $sess = New-Object Microsoft.PowerShell.Commands.WebRequestSession
-            $host_ = ([Uri]$MarketUrl).Host
-            $sess.Cookies.Add((New-Object System.Net.Cookie("__test", $cookie, "/", $host_)))
-            $second = Invoke-WebRequest -Uri "$MarketUrl`?i=1" -WebSession $sess -UseBasicParsing -TimeoutSec 90 `
-                -Headers @{ "User-Agent" = "Mozilla/5.0"; "Referer" = $MarketUrl }
-            return $second.Content
-        } catch {
-            Write-Warning "market fetch attempt $($attempt + 1) failed: $($_.Exception.Message)"
-            Start-Sleep -Seconds 2
-        }
-    }
-    return $null
-}
-
 $failures = 0
 if (-not $BuildOnly) {
     foreach ($name in $Sources.Keys) {
@@ -103,12 +60,8 @@ if (-not $BuildOnly) {
         try { Save-Raw $name $content } catch { $failures++; Write-Warning "rejected $name : $($_.Exception.Message)" }
     }
 
-    Write-Host "- fetching market-pricecheck.json (with anti-bot cookie dance) ..."
-    $mk = Get-Market
-    if ($null -eq $mk) { $failures++ }
-    else {
-        try { Save-Raw "market-pricecheck.json" $mk } catch { $failures++; Write-Warning "rejected market-pricecheck.json : $($_.Exception.Message)" }
-    }
+    # Market prices: raw\market-pricecheck.json is saved by hand. The price-check
+    # site blocks automated downloads, and this script respects that.
 
     if (-not (Test-Path (Join-Path $Raw "items-etl2.json"))) {
         Write-Warning "raw\items-etl2.json missing - etl2 has no public export; primary dataset stays whatever you last saved."
