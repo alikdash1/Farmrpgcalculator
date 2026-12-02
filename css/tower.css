@@ -112,3 +112,5 @@
 .tower-pjstep b { min-width: 14px; text-align: center; color: var(--text); font-variant-numeric: tabular-nums; }
 .tower-pjstep.on b { color: var(--water); }
 .tower-pjstep span { margin-left: 4px; }
+@media (max-width: 980px) { .tower-summary article:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .tower-pjstep button { width: 30px; height: 30px; font-size: 15px; } }
