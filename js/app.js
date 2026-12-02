@@ -240,6 +240,7 @@
     // stuck for good. Only a floor the player typed in is honoured now.
     towerStartChosen: read("frpg_tower_start_chosen_v1", false) === true,
     towerShowDone: read("frpg_tower_show_done_v1", false) === true,
+    towerPj: read("frpg_tower_pj_v1", {}) || {},
     extensionConnectedAt: null,
     showCovered: false,
     treeOpen: true,
@@ -332,6 +333,7 @@
     localStorage.setItem("frpg_tower_start_v1", JSON.stringify(state.towerStart));
     localStorage.setItem("frpg_tower_start_chosen_v1", JSON.stringify(state.towerStartChosen));
     localStorage.setItem("frpg_tower_show_done_v1", JSON.stringify(state.towerShowDone));
+    localStorage.setItem("frpg_tower_pj_v1", JSON.stringify(state.towerPj));
     try {
       if (state.account) localStorage.setItem("frpg_account_snapshot_v1", JSON.stringify(state.account));
       else localStorage.removeItem("frpg_account_snapshot_v1");
@@ -1038,16 +1040,26 @@
       const pageTarget = Number(row && row.progressTarget) || 0;
       const target = pageTarget > have ? pageTarget : have < GM_GOAL ? GM_GOAL : have < MM_GOAL ? MM_GOAL : 0;
       if (target) {
-        const left = target - have;
         const name = target === MM_GOAL ? "MM" : target === GM_GOAL ? "GM" : "The next tier";
-        lines.push(`${name} needs ${fmt(left)} more mastery — <b>${fmt(count(left))} ${unit}</b>${stew ? " with Mushroom Stew" : ""}.`);
+        // Pumpkin Juice set on the Tower page lowers where this one stops.
+        const juice = target === MM_GOAL ? pjOf("mm", goal.name) : target === GM_GOAL ? pjOf("gm", goal.name) : 0;
+        const stop = juice ? pjStop(target, juice) : target;
+        const left = Math.max(0, stop - have);
+        const meal = stew ? " with Mushroom Stew" : "";
+        lines.push(!juice ? `${name} needs ${fmt(left)} more mastery — <b>${fmt(count(left))} ${unit}</b>${meal}.`
+          : left ? `${name} needs ${fmt(left)} more mastery with ${juice} Pumpkin Juice (it stops at ${fmt(stop)}) — <b>${fmt(count(left))} ${unit}</b>${meal}.`
+          : `${name} is reached with ${juice} Pumpkin Juice.`);
         const items = Math.ceil(left / boost);
-        if (items !== state.qty) button = `<button type="button" class="text-action" data-plan-mastery="${items}">Plan just the ${fmt(items)}</button>`;
+        if (items && items !== state.qty) button = `<button type="button" class="text-action" data-plan-mastery="${items}">Plan just the ${fmt(items)}</button>`;
       } else {
         lines.push("Already Mega Mastered.");
       }
     } else {
-      lines.push(`Has a mastery: Mega Mastery at 1m — <b>${fmt(count(MM_GOAL))} ${unit}</b>${stew ? " with Mushroom Stew" : ""}.`);
+      const juice = pjOf("mm", goal.name);
+      const stop = pjStop(MM_GOAL, juice);
+      lines.push(juice
+        ? `Has a mastery: Mega Mastery at 1m, or ${fmt(stop)} with ${juice} Pumpkin Juice — <b>${fmt(count(stop))} ${unit}</b>${stew ? " with Mushroom Stew" : ""}.`
+        : `Has a mastery: Mega Mastery at 1m — <b>${fmt(count(MM_GOAL))} ${unit}</b>${stew ? " with Mushroom Stew" : ""}.`);
     }
     const chip = `<label class="path-mini${stew ? " on" : ""}" title="+10% mastery for 5 minutes"><input type="checkbox" data-gather-meal="mushroom" ${stew ? "checked" : ""}> Mushroom Stew</label>`;
     return `<p class="goal-crafts">${lines.join(" ")} ${button}</p><div class="path-choices compact goal-meal">${chip}</div>`;
@@ -2183,7 +2195,19 @@
   }
 
 
-  const PUMPKIN_JUICE_MMS = new Set(["Pitchfork", "Salt", "Fancy Pan Flute", "Wrench", "Red Trunk", "Water Lily", "Wizard Hat", "Jade Charm", "Fancy Guitar"]);
+  // Pumpkin Juice: each one makes mastery count 10% more, so a target of G is
+  // reached once the count gets to G / 1.1^n. The player picks n per Tower row
+  // with - / +, and the Tower totals and the Calculate mastery line follow it.
+  const pjKey = (tier, name) => `${tier} ${String(name).toLowerCase()}`;
+  const pjOf = (tier, name) => Math.max(0, Number((state.towerPj || {})[pjKey(tier, name)]) || 0);
+  const pjStop = (full, n) => Math.ceil(full / Math.pow(1.1, n));
+  // Fewest Pumpkin Juice that would finish a mastery from where it stands now.
+  function pjToFinish(full, current) {
+    if (!(current > 0)) return Infinity;
+    let n = 0;
+    while (pjStop(full, n) > current && n < 500) n += 1;
+    return n;
+  }
 
   // The imported mastery file is the base, because it is complete. A capture
   // taken AFTER it should still update the items it covers — treating the file
@@ -2357,7 +2381,20 @@
     const unfinished = rows.filter((row) => !row.complete);
     const blocked = [...floors].filter(([, items]) => items.some((row) => !row.complete));
     const nextFloor = blocked[0] ? blocked[0][0] : goal;
-    const remaining = unfinished.reduce((sum, row) => sum + row.remaining, 0);
+    // Each unfinished row's own stop after the Pumpkin Juice chosen for it.
+    const finishNow = new Map();
+    for (const row of unfinished) {
+      row.pj = pjOf(row.tier, row.name);
+      row.stop = pjStop(row.goal, row.pj);
+      row.left = Math.max(0, row.stop - row.current);
+      const k = row.name.toLowerCase();
+      // An item's GM and MM count once: the juice that finishes the MM covers both.
+      finishNow.set(k, Math.max(finishNow.has(k) ? finishNow.get(k) : 0, pjToFinish(row.goal, row.current)));
+    }
+    const remaining = unfinished.reduce((sum, row) => sum + row.left, 0);
+    const savedByPj = unfinished.reduce((sum, row) => sum + Math.max(0, row.remaining - row.left), 0);
+    let pjTotal = 0, pjItems = 0, pjAtZero = 0;
+    for (const v of finishNow.values()) { if (v === Infinity) pjAtZero += 1; else if (v > 0) { pjTotal += v; pjItems += 1; } }
     $("towerStart").value = String(start);
     $("towerShowDone").checked = state.towerShowDone;
     $("towerNextFloor").textContent = `T${nextFloor}`;
@@ -2373,8 +2410,9 @@
     $("towerSummary").innerHTML = [
       ["Masteries still to finish", `${unfinished.length} / ${rows.length}`, `requirements up to T${namedTop}`],
       ["Floors still blocked", String(blocked.length), `of ${floors.size} in this range`],
-      ["Still to make or catch", fmt(remaining), "items across every unfinished mastery"],
+      ["Still to make or catch", fmt(remaining), savedByPj ? `items across every unfinished mastery, after ${fmt(savedByPj)} saved by Pumpkin Juice` : "items across every unfinished mastery"],
       ["Already done", String(rows.length - unfinished.length), `${rows.filter((r) => r.tier === "gm").length} of these only need a Grand Mastery`],
+      ["Pumpkin Juice to finish all now", fmt(pjTotal), `for ${plural(pjItems, "item", "items")}${pjAtZero ? `, leaving out ${pjAtZero} still at 0` : ""}`],
     ].map(([label, value, note]) => `<article><span>${esc(label)}</span><strong>${esc(value)}</strong><small>${esc(note)}</small></article>`).join("");
     const visibleFloors = [...floors].filter(([, items]) => state.towerShowDone || items.some((row) => !row.complete));
     $("towerRail").innerHTML = visibleFloors.length ? visibleFloors.map(([floor, items]) => {
@@ -2382,16 +2420,18 @@
       const isNext = floor === nextFloor;
       return `<article class="tower-floor ${complete ? "is-done" : "is-work"} ${isNext ? "is-next" : ""}"><div class="tower-floor-mark"><span>Floor</span><strong>T${floor}</strong><small>${complete ? "Gate cleared" : `${items.filter((row) => !row.complete).length} left`}</small></div><div class="tower-floor-items">${items.map((row) => {
         const item = itemByName(row.name);
-        const percent = Math.min(100, (row.current / row.goal) * 100);
+        const stop = row.complete ? row.goal : row.stop;
+        const left = row.complete ? 0 : row.left;
+        const percent = Math.min(100, (row.current / stop) * 100);
         const tierLabel = row.tier === "gm" ? "Grand Mastery" : "Mega Mastery";
         const method = row.methods.join(" / ");
-        const goalLabel = row.tier === "gm" ? "100k" : "1m";
-        // Pumpkin Juice only shortens a Mega Mastery.
-        const pjGap = row.tier === "mm" && PUMPKIN_JUICE_MMS.has(row.name) && !row.complete ? Math.max(0, 909091 - row.current) : null;
+        const goalLabel = !row.complete && row.pj ? fmt(stop) : row.tier === "gm" ? "100k" : "1m";
+        const key = pjKey(row.tier, row.name);
+        const pjStep = row.complete ? "" : `<div class="tower-pjstep${row.pj ? " on" : ""}" title="Pumpkin Juice: each one makes mastery count 10% more">PJ <button type="button" data-tpj="${esc(key)}" data-d="-1" ${row.pj ? "" : "disabled"} aria-label="One less Pumpkin Juice">−</button><b>${row.pj}</b><button type="button" data-tpj="${esc(key)}" data-d="1" aria-label="One more Pumpkin Juice">+</button>${row.pj && row.remaining > left ? `<span>saves ${fmt(row.remaining - left)}</span>` : ""}</div>`;
         // Only offer the "open in the planner" click when the planner actually
         // knows the item. Otherwise it looked like a button and did nothing.
         const plannable = !!item;
-        const openAttrs = row.complete || !plannable ? "" : ` data-open-item="${esc(row.name)}" data-open-qty="${row.remaining}" tabindex="0" role="button" title="Open ${esc(row.name)} in the calculator"`;
+        const openAttrs = row.complete || !plannable ? "" : ` data-open-item="${esc(row.name)}" data-open-qty="${Math.max(1, left)}" tabindex="0" role="button" title="Open ${esc(row.name)} in the calculator"`;
         const rating = row.complete ? null : masteryRating(row.name);
         const noPlan = row.complete || plannable ? "" : `<small class="tower-noplan">No route data for this one yet</small>`;
         const ratingTag = rating ? `<small class="tower-rating is-${rating.kind}">${esc(rating.note)}</small>` : "";
@@ -2405,7 +2445,7 @@
         const questTag = needs
           ? `<span class="tower-questtag${owed ? "" : " is-met"}" title="${esc(plural(needs.steps, "quest", "quests"))} asking for ${esc(fmt(needs.total))}${held != null ? `, and you hold ${esc(fmt(held))}` : ""}">${owed ? `Quest ${esc(fmt(owed))}` : "Quest met"}</span>`
           : "";
-        return `<div class="tower-mm ${row.complete ? "complete" : "working"}${plannable || row.complete ? "" : " no-plan"}"${openAttrs}>${art}<div class="tower-mm-main"><div class="tower-mm-title"><strong>${esc(row.name)}</strong><span class="tower-mm-tags">${tierTag}${questTag}<span>${esc(method)}</span></span></div><div class="tower-mm-bar"><div class="tower-progress"><i style="width:${percent}%"></i></div><b class="tower-left">${row.complete ? "Done" : `${fmt(row.remaining)} left`}</b></div><div class="tower-mm-numbers"><b>${fmt(row.current)} / ${goalLabel}</b><span>${row.complete ? `${row.tier === "gm" ? "GM" : "MM"} complete` : `${Math.floor(percent)}%`}</span></div>${pjGap !== null ? `<small class="tower-pj">With Pumpkin Juice: ${fmt(pjGap)} more</small>` : ""}${noPlan}${ratingTag}</div></div>`;
+        return `<div class="tower-mm ${row.complete ? "complete" : "working"}${plannable || row.complete ? "" : " no-plan"}"${openAttrs}>${art}<div class="tower-mm-main"><div class="tower-mm-title"><strong>${esc(row.name)}</strong><span class="tower-mm-tags">${tierTag}${questTag}<span>${esc(method)}</span></span></div><div class="tower-mm-bar"><div class="tower-progress"><i style="width:${percent}%"></i></div><b class="tower-left">${row.complete ? "Done" : left ? `${fmt(left)} left` : "Done with Pumpkin Juice"}</b></div><div class="tower-mm-numbers"><b>${fmt(row.current)} / ${goalLabel}</b><span>${row.complete ? `${row.tier === "gm" ? "GM" : "MM"} complete` : `${Math.floor(percent)}%`}</span></div>${pjStep}${noPlan}${ratingTag}</div></div>`;
       }).join("")}</div></article>`;
     }).join("") : `<div class="tower-all-clear"><strong>Everything in this range is complete.</strong><span>Turn on “Show completed floors” to review the cleared requirements.</span></div>`;
 
@@ -2420,13 +2460,27 @@
     }
   }
 
+  // - / + on a row changes its Pumpkin Juice and never also opens the row in Calculate.
+  function towerPjStep(target) {
+    const b = target.closest && target.closest("[data-tpj]");
+    if (!b) return false;
+    const k = b.dataset.tpj, d = b.dataset.d;
+    const n = Math.max(0, Math.min(30, (Number(state.towerPj[k]) || 0) + Number(d)));
+    if (n) state.towerPj[k] = n; else delete state.towerPj[k];
+    save();
+    renderTower();
+    const again = $("towerRail").querySelector(`[data-tpj="${CSS.escape(k)}"][data-d="${d}"]`);
+    if (again && !again.disabled) again.focus();
+    return true;
+  }
   function openTowerItem(target) {
+    if (target.closest && target.closest("[data-tpj]")) return;
     const button = target.closest("[data-open-item]");
     if (!button) return;
     // Mastery left counts items made; the ones sitting in inventory never count.
     window.FRPG_openItem && window.FRPG_openItem(button.dataset.openItem, button.dataset.openQty, true);
   }
-  $("towerRail").addEventListener("click", (event) => openTowerItem(event.target));
+  $("towerRail").addEventListener("click", (event) => { if (!towerPjStep(event.target)) openTowerItem(event.target); });
   $("towerRail").addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openTowerItem(event.target); } });
 
   function applyAccountSnapshot() {

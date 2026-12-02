@@ -5,6 +5,19 @@ changed and why, not a diff. See git log for the actual diffs (this project
 started tracking git history 2026-09-02; everything before that is
 reconstructed from the Codex chat transcript only).
 
+## 2026-12-02 — Pumpkin Juice planner on the Tower page
+
+- Every unfinished Tower mastery has a PJ − / + (saved in the browser).
+  The row's target, "left", bar and Calculate amount follow it, and the
+  "Still to make or catch" total says how much the juice saves.
+- New summary card: Pumpkin Juice to finish all now — the fewest PJ that
+  would finish each mastery from where it stands, an item's GM and MM
+  counted once, masteries still at 0 left out.
+- Calculate's mastery line uses the same PJ ("MM needs … with 6 Pumpkin
+  Juice (it stops at 564,474)").
+- Removed the hard-coded list of nine masteries that showed a fixed
+  one-PJ figure.
+
 ## 2026-12-01 — More new quests and items
 
 - 2 quests (2,608 → 2,610): Paws To Write A Letter I-II, the winter letter
