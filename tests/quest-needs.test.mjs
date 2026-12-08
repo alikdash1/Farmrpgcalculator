@@ -62,3 +62,34 @@ test("both pages ask the model, and the item panel has somewhere to put it", () 
   assert.match(read("index.html"), /id="goalQuests"/);
   assert.match(read("js/items-page.js"), /QUESTS\.needsByItem\(name, account\)/);
 });
+
+// Owner, 2026-12-08: event quests never showed under "Wanted by a quest". The
+// data keeps last year's dates, so every returning event read as closed. A
+// step already done stays done; the ones not done come back with the event.
+test("a yearly event's unfinished steps count again on its next run", () => {
+  // An event step this account has not finished (the bundled list counts as finished).
+  const finished = new Set(((context.FRPG_PERSONAL_QUESTS || {}).completed || []).map(model.normalizeTitle));
+  const ice = model.quests.find((quest) => quest.category === "event" && quest.end && quest.start
+    && (quest.requirements || []).length && !finished.has(model.normalizeTitle(quest.title)));
+  assert.ok(ice, "an unfinished dated event step exists");
+  const item = ice.requirements[0].item;
+  const lastEnd = Date.parse(ice.end);
+  // The model runs in its own context, with its own Date.
+  const Clock = vm.runInContext("Date", context);
+  const realNow = Clock.now;
+  try {
+    Clock.now = () => lastEnd + 200 * 86400000; // ~7 months after it closed
+    const notDone = model.needsByItem(item, { quests: { completed: [] } });
+    const row = notDone && notDone.rows.find((r) => r.title === ice.title);
+    assert.ok(row, "a step not done yet is wanted again");
+    assert.ok(Date.parse(row.end) > Clock.now(), "dated to the next run");
+    assert.equal(row.returning, true);
+    const done = model.needsByItem(item, { quests: { completed: [{ title: ice.title }] } });
+    assert.ok(!done || !done.rows.some((r) => r.title === ice.title), "a finished step stays finished");
+    Clock.now = () => lastEnd + 3 * 365 * 86400000; // long gone
+    const gone = model.needsByItem(item, { quests: { completed: [] } });
+    assert.ok(!gone || !gone.rows.some((r) => r.title === ice.title), "an event not seen for years stays closed");
+  } finally {
+    Clock.now = realNow;
+  }
+});

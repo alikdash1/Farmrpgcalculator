@@ -62,6 +62,8 @@ const finishAt = (goal, n) => (n > 0 ? Math.ceil(goal / Math.pow(1 + PJ_STEP, n)
 // ---- what is owed ----------------------------------------------------------
 const held = W.FRPG_PERSONAL_TOWER.masteries || {};
 const free = new Set(includeFree ? [] : (facts.treatAsFree || []));
+// Gathered items the owner buys (player-facts buyNotFarm): never set a trip.
+const boughtSet = new Set(Object.keys(facts.buyNotFarm || {}).map((n) => n.toLowerCase()));
 const from = currentFloor(W);
 const owed = [];
 const skipped = [];
@@ -137,7 +139,7 @@ for (const m of active) {
 // items to whichever place carries them more cheaply until nothing improves.
 const E = coster.E;
 function shareTrips(dem) {
-  const want = [...dem].filter(([n]) => !coster.farm.has(n.toLowerCase()) && (coster.spot.get(n.toLowerCase()) || {}).kind === "explore");
+  const want = [...dem].filter(([n]) => !boughtSet.has(n.toLowerCase()) && !coster.farm.has(n.toLowerCase()) && (coster.spot.get(n.toLowerCase()) || {}).kind === "explore");
   const placesFor = new Map(want.map(([n]) => [n, Object.keys(E).filter((p) => E[p][n] > 0)]));
   const assign = new Map(want.map(([n]) => [n, coster.spot.get(n.toLowerCase()).place]));
   const tripOf = (p, a) => Math.max(0, ...want.filter(([n]) => a.get(n) === p).map(([n, q]) => q / E[p][n]));
@@ -265,6 +267,15 @@ const fromBuildings = Object.entries(rates).map(([item, r]) => {
   const perHour = r.rate * (r.hickory && hickory ? 2.2 : 1);
   return qty ? { item, qty, building: r.building, perHour, hours: qty / perHour } : null;
 }).filter(Boolean).sort((a, b) => b.hours - a.hours);
+const buyRows = [...demand].filter(([n]) => boughtSet.has(n.toLowerCase()));
+if (buyRows.length) {
+  console.log("\nBought, not farmed (left out of the trips above):");
+  for (const [n, q] of buyRows) {
+    const key = Object.keys(facts.buyNotFarm).find((k) => k.toLowerCase() === n.toLowerCase());
+    const b = facts.buyNotFarm[key] || {};
+    console.log(`  ${n.padEnd(18)} ${Math.round(q).toLocaleString("en-US").padStart(12)}${b.via ? `   from ${b.via}${b.shop ? ` (${b.shop})` : ""}` : ""}`);
+  }
+}
 if (fromBuildings.length) {
   console.log("\nFrom your buildings (time, not AP):");
   for (const b of fromBuildings) {

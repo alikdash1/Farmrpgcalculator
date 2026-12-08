@@ -5,6 +5,16 @@ changed and why, not a diff. See git log for the actual diffs (this project
 started tracking git history 2026-09-02; everything before that is
 reconstructed from the Codex chat transcript only).
 
+## 2026-12-08 — Event quests count again
+
+- Items page "Wanted by a quest": event quests never showed. The quest data
+  keeps each event's last dates, so every returning event read as closed. An
+  event that ended within the past year now moves forward to its next run
+  ("event, opens Dec 31"); steps already finished stay finished. Events not
+  seen for over a year stay closed. Test in `quest-needs.test.mjs`.
+- `tower-plan.mjs`: items the player buys instead of farming (`buyNotFarm`)
+  never set a trip and are listed as "Bought, not farmed".
+
 ## 2026-12-02 — Pumpkin Juice planner on the Tower page
 
 - Every unfinished Tower mastery has a PJ − / + (saved in the browser).

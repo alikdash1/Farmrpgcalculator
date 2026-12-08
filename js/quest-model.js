@@ -99,13 +99,30 @@
       }
       for (const [key, quantity] of wanted) {
         if (!index.has(key)) index.set(key, []);
-        index.get(key).push({ title: quest.title, line: quest.line, category: quest.category, end: quest.end || null, quantity });
+        index.get(key).push({ title: quest.title, line: quest.line, category: quest.category, start: quest.start || null, end: quest.end || null, quantity });
       }
     }
     return index;
   })();
 
   const NEED_ORDER = { ready: 0, active: 1, available: 2, unknown: 3, untracked: 3, locked: 4 };
+
+  // Seasonal events come back every year, but the quest data keeps the dates
+  // of the last run. An event that ended within the past year is moved
+  // forward a year at a time to its next run; one that ended longer ago is
+  // treated as gone. Returns null for a closed event.
+  const YEAR_BACK = 400 * 86400000;
+  function eventWindow(row, now) {
+    const end = Date.parse(row.end || "");
+    if (!Number.isFinite(end)) return { start: null, end: null, rolled: false };
+    const start = Date.parse(row.start || "");
+    if (end >= now) return { start: Number.isFinite(start) ? start : null, end, rolled: false };
+    if (now - end > YEAR_BACK) return null;
+    const shift = (t, years) => { const d = new Date(t); d.setUTCFullYear(d.getUTCFullYear() + years); return d.getTime(); };
+    let years = 1;
+    while (shift(end, years) < now && years < 3) years += 1;
+    return { start: Number.isFinite(start) ? shift(start, years) : null, end: shift(end, years), rolled: true };
+  }
 
   function needsByItem(name, snapshot) {
     const rows = needIndex.get(String(name || "").trim().toLowerCase()) || [];
@@ -115,10 +132,15 @@
     const now = Date.now();
     const open = [];
     for (const row of rows) {
+      // A finished step stays finished when its event comes back; only the
+      // steps not done yet are asked for again.
       const status = statusFor(row.title, sets, hasAccount);
       if (status === "completed") continue;
-      if (row.end && Date.parse(row.end) < now) continue;
-      open.push(Object.assign({ status }, row));
+      const window = row.end ? eventWindow(row, now) : null;
+      if (row.end && !window) continue;
+      open.push(Object.assign({ status }, row, window && window.rolled
+        ? { start: new Date(window.start || window.end).toISOString(), end: new Date(window.end).toISOString(), returning: true }
+        : {}));
     }
     if (!open.length) return null;
     open.sort((a, b) => (NEED_ORDER[a.status] || 3) - (NEED_ORDER[b.status] || 3) || b.quantity - a.quantity);

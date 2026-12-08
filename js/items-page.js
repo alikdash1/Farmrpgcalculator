@@ -333,6 +333,16 @@
       ${rows.length > 60 ? `<p class="items-note">And ${whole(rows.length - 60)} more.</p>` : ""}</section>`;
   }
 
+  // "event, opens Dec 18" before it starts, "event, ends Jan 1" while it runs.
+  const shortDate = (iso) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  function eventWord(row) {
+    if (row.category !== "event") return "";
+    const now = Date.now();
+    if (row.start && Date.parse(row.start) > now) return `event, opens ${shortDate(row.start)}`;
+    if (row.end) return `event, ends ${shortDate(row.end)}`;
+    return "event";
+  }
+
   function questHtml(item) {
     const needs = questNeeds(item.name);
     if (!needs) return "";
@@ -347,7 +357,7 @@
       ${covered != null ? `<div class="items-cover" aria-hidden="true"><span style="width:${covered}%"></span></div>` : ""}
       <div class="items-quest-rows">${needs.rows.map((row) => {
         const word = QUESTS.needStatusWord(row.status);
-        const bits = [row.line, row.category === "event" ? "event" : "", word].filter(Boolean).join(" · ");
+        const bits = [row.line, eventWord(row), word].filter(Boolean).join(" · ");
         const enough = have != null && have >= row.quantity;
         return `<div class="items-quest-row${enough ? " is-covered" : ""}"><b>${whole(row.quantity)}</b><span>${esc(row.title)}<small>${esc(bits)}</small></span>${have != null ? `<em>${enough ? "covered" : `${whole(row.quantity - have)} short`}</em>` : ""}</div>`;
       }).join("")}</div>
