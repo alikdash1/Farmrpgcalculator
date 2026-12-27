@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#27364B">
+  <meta name="description" content="Free fan-made Farm RPG calculator: see how much is left on every Mastery, Grand Mastery and Mega Mastery, what each one costs to finish in materials and AP, and which Tower floors (up to T350) need which masteries.">
+  <title>Farm RPG Calculator: Tower Masteries, Mastery Tracker and Crafting</title>
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="assets/red-trunk-mark.png?v=20260917-6" type="image/png">
+  <link rel="manifest" href="site.webmanifest?v=20260917-6">
+  <link rel="stylesheet" href="css/style.css?v=20260911-5">
+  <link rel="stylesheet" href="css/v3.css?v=20260911-5">
+  <link rel="stylesheet" href="css/tower.css?v=20261202-1">
+  <link rel="stylesheet" href="css/mining.css?v=20260911-5">
+  <link rel="stylesheet" href="css/locations.css?v=20261007-2">
+  <link rel="stylesheet" href="css/quests.css?v=20260921-1">
+  <link rel="stylesheet" href="css/inventory.css?v=20260911-6">
+  <link rel="stylesheet" href="css/items.css?v=20260921-10">
+  <link rel="stylesheet" href="css/tracker.css?v=20260911-5">
+  <link rel="stylesheet" href="css/system.css?v=20261008-1">
+  <link rel="stylesheet" href="css/clean.css?v=20261008-11">
+  <script>(function () { if (location.hostname !== "alikdash1.github.io") return; try { if (location.hash === "#no-count") localStorage.setItem("skipgc", "t"); if (localStorage.getItem("skipgc") === "t") return; } catch (e) { return; } window.goatcounter = { path: function () { return location.pathname; } }; var s = document.createElement("script"); s.async = true; s.dataset.goatcounter = "https://farmrpgcalc.goatcounter.com/count"; s.src = "https://gc.zgo.at/count.js"; document.head.appendChild(s); })();</script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="masthead">
+    <a class="brand" href="#home" data-open-view="home" aria-label="Farm RPG Calculator home"><img class="brand-logo" src="assets/red-trunk-mark.png?v=20260917-6" alt="" width="44" height="44"><span><strong>Farm RPG Calculator</strong><small>What an item really costs</small></span></a>
+    <nav class="tabs" aria-label="Planner sections">
+      <button class="tab active" data-tab="home" aria-current="page">Home</button>
+      <span class="tab-sep" aria-hidden="true"></span>
+      <button class="tab" data-tab="planner">Calculate</button>
+      <button class="tab" data-tab="items">Items</button>
+      <button class="tab" data-tab="places">Places</button>
+      <button class="tab" data-tab="trips">Trips</button>
+      <button class="tab" data-tab="mining">Mining</button>
+      <span class="tab-sep" aria-hidden="true"></span>
+      <button class="tab" data-tab="tower">Tower</button>
+      <button class="tab" data-tab="quests">Quests</button>
+      <button class="tab" data-tab="inventory">Inventory</button>
+      <span class="tab-sep" aria-hidden="true"></span>
+      <button class="tab" data-tab="setup">Setup <span id="perkCount"></span></button>
+      <button class="tab" data-tab="account">Account</button>
+    </nav>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section id="home" class="view active">
+      <section class="dispatch-board">
+        <div class="dispatch-copy">
+          <div class="field-edge" aria-hidden="true"><img src="assets/locations/explore-forest.png?v=20260905-102" alt="" width="86" height="86"><img src="assets/locations/fishing-farm-pond.png?v=20260905-102" alt="" width="86" height="86"><img src="assets/locations/explore-highland-hills.png?v=20260905-102" alt="" width="86" height="86"></div>
+
+          <h1>The long harvest.</h1>
+          <div id="homeRecent" class="recent-plan"></div>
+          <div id="homeStanding" class="home-standing" hidden></div>
+        </div>
+        <form id="homeGoal" class="dispatch-ticket">
+          <div class="ticket-stub"><span>Cost an item</span></div>
+          <label class="field"><span>Item</span><input id="homeSearch" name="home-item" list="itemOptions" autocomplete="off" placeholder="Red Trunk" required></label>
+          <label class="field"><span>Quantity</span><input id="homeQty" name="home-quantity" type="text" inputmode="text" value="1,000,000" placeholder="1m, 250k…" required></label>
+          <datalist id="itemOptions"></datalist>
+          <button type="submit" class="primary-action">Open calculation <span>→</span></button>
+        </form>
+      </section>
+
+
+    </section>
+
+    <section id="planner" class="view">
+      <section class="goal-board">
+        <div class="goal-copy"><h1>What will it cost?</h1></div>
+        <div class="goal-controls">
+          <label class="field search-field"><span>Item</span><input id="search" type="search" name="item-search" placeholder="Red Trunk…" autocomplete="off"><div id="suggest" class="suggest hidden"></div></label>
+          <label class="field quantity-field"><span>How many</span><input id="qty" name="target-quantity" type="text" inputmode="text" value="1,000,000" placeholder="1m, 250k…" title="Type 1m, 250k or an exact number"></label>
+        </div>
+      </section>
+
+      <section id="error" class="notice error hidden"></section>
+      <section id="empty" class="empty-state" aria-labelledby="emptyTitle">
+        <div class="empty-copy"><h2 id="emptyTitle">Pick an item to cost it</h2><p>Or pick a Tower mastery you still need.</p></div>
+        <div id="emptySuggest" class="empty-suggest" hidden></div>
+      </section>
+
+      <section id="result" class="hidden">
+        <section id="goalHeader" class="goal-header"></section>
+        <section id="resourceTrail" class="resource-trail"></section>
+        <section id="goalQuests" class="quest-needs-panel"></section>
+
+        <section id="gatherPanel" class="gather-panel hidden"></section>
+
+
+        <section id="coveredStrip" class="covered-strip hidden"></section>
+        <section id="makeBuy" class="make-buy hidden"></section>
+
+        <section class="workbench" id="workbench">
+          <div class="section-heading compact"><div><h2 id="workbenchTitle">Items still needed</h2></div><div class="workbench-actions"><span id="ingCount"></span><label class="mini-check"><input id="includeEvents" type="checkbox"> Event places</label><label class="mini-check"><input id="toggleCovered" type="checkbox"> Show covered</label><button id="clearOwned" class="quiet-button">Clear owned</button></div></div>
+          <div class="tablewrap"><table id="ingTable"><thead><tr><th>Ingredient</th><th class="num">Need</th><th class="num">Owned</th><th class="num">Missing</th><th>Get it by</th><th>Cost</th></tr></thead><tbody></tbody></table></div>
+        </section>
+
+        <section class="tree-card" id="treeCard"><div class="section-heading compact"><div><h2>Ingredient tree</h2></div><button id="collapseTree" class="quiet-button">Collapse all</button></div><div id="tree" class="tree"></div></section>
+      </section>
+    </section>
+
+    <section id="setup" class="view">
+      <section class="page-intro"><h1>Your setup</h1><p>Turn off anything you don't have.</p></section>
+
+
+      <div class="setup-heading"><div><h2>Perks and artifacts</h2><div id="profileSummary"></div></div><div><button id="maxProfile" class="quiet-button">Endgame: enable all</button><button id="zeroProfile" class="quiet-button">Disable all</button></div></div>
+      <div id="perkGroups" class="perk-groups"></div>
+
+      <div class="section-heading setup-section"><div><h2>Farm production</h2></div><p>Tick what your farm makes for you. Add a rate to see how long it takes.</p></div>
+      <div id="infraGrid" class="infra-grid"></div>
+
+      <div class="section-heading setup-section"><div><h2>Meals</h2></div><p>Tick the meals you will have running.</p></div>
+      <div id="mealGrid" class="meal-grid"></div>
+
+    </section>
+
+    <section id="account" class="view">
+      <section class="page-intro"><h1>Your account</h1><p>Bring your farm in, so every page counts what you really have.</p></section>
+      <section class="account-import-panel">
+        <div class="account-import-copy"><h2>Account sync extension</h2><div id="extensionStatus" class="extension-status"><span></span><strong>Waiting for extension</strong><small>Load the extension once, then browse Farm RPG normally.</small></div><div class="account-actions"><button class="primary-link" type="button" id="goGuide">How to install and connect it</button></div></div>
+        <div class="account-import-copy"><h2>Load a saved file instead</h2><label class="snapshot-drop"><input id="accountFile" type="file" accept="application/json,.json" multiple><strong>Pick your saved account file — or all the separate page files at once</strong></label><button id="clearAccount" class="quiet-button" type="button">Forget my account</button><p class="owner-farm"><label><input id="ownerFarm" type="checkbox"> The example farm is mine</label><small>Only for the author. It keeps the built-in account as your real one. Everyone else, leave it off.</small></p></div>
+      </section>
+      <section id="syncGuide" class="sync-guide">
+        <div class="sync-guide-head">
+          <div>
+
+            <h2>Connect your farm</h2>
+            <p>A small browser extension reads your Farm RPG pages while you play and hands them to this planner. It never clicks or plays for you, and nothing leaves your computer. About five minutes, once. Works in Chrome, Brave and Edge on a computer.</p>
+          </div>
+          <button id="saveGuide" class="quiet-button" type="button">Save this guide</button>
+        </div>
+
+        <ol class="sync-steps">
+          <li>
+            <h3>Open the planner</h3>
+            <p>Either keep using it right here on the website, <code>alikdash1.github.io/Farmrpgcalculator</code>, which needs nothing installed, or <a href="https://github.com/alikdash1/Farmrpgcalculator/releases/latest/download/farm-rpg-calculator.zip">download the whole planner</a>, unzip it and double-click <code>index.html</code>. The download runs from your own computer, offline, and starts empty.</p>
+          </li>
+          <li>
+            <h3>Add the extension</h3>
+            <p class="sync-download"><a class="primary-link" href="https://github.com/alikdash1/Farmrpgcalculator/releases/latest/download/farm-rpg-account-sync.zip">Download the extension</a></p>
+            <p>Unzip it and put the <code>farm-rpg-account-sync</code> folder somewhere it can stay. The browser loads it from there, so don't delete it afterwards. It is also inside the full planner download.</p>
+            <p>Go to <code>chrome://extensions</code> (<code>brave://extensions</code> or <code>edge://extensions</code>), switch on <b>Developer mode</b> in the corner, press <b>Load unpacked</b> and choose that folder.</p>
+            <p>Using the downloaded <code>index.html</code>? Press <b>Details</b> on the extension and switch on <b>Allow access to file URLs</b>.</p>
+          </li>
+          <li>
+            <h3>Visit your pages</h3>
+            <p>Keep the planner open in one tab. In another, open Farm RPG and refresh it once, then visit your <b>Profile</b>, <b>Inventory</b>, <b>Tower</b>, <b>Mastery</b>, <b>Perks</b>, <b>Quests</b> and <b>My Farm</b>. This page then says <b>Extension connected</b> and your farm fills in: inventory, perks and their tiers, Tower and quests. From then on it keeps up as you play.</p>
+            <p class="sync-note">Still waiting? Press the reload arrow on the extension's card, then reload this page.</p>
+          </li>
+        </ol>
+
+        <details class="sync-permissions">
+          <summary>What the extension can see</summary>
+          <p>Only these sites, which <b>Details</b> on the extension lists too:</p>
+          <ul class="sync-sites">
+            <li><code>https://farmrpg.com/*</code><span>the game pages it reads</span></li>
+            <li><code>https://www.farmrpg.com/*</code><span>the same site</span></li>
+            <li><code>file:///*</code><span>the downloaded planner, only if you switch on file access</span></li>
+            <li><code>http://localhost/*</code><span>the planner, run on your own computer</span></li>
+            <li><code>http://127.0.0.1/*</code><span>the same</span></li>
+            <li data-site-row><code>https://alikdash1.github.io/Farmrpgcalculator/*</code><span>this planner's website</span></li>
+          </ul>
+        </details>
+      </section>
+
+      <section id="accountEmpty" class="account-empty"><strong>No account loaded yet.</strong><span>Your Setup page is used instead.</span></section>
+      <section id="accountResult" class="account-loaded hidden"><p id="accountLoaded"></p></section>
+    </section>
+
+
+    <section id="tower" class="view">
+      <section class="tower-ledger-head">
+        <div class="tower-ledger-copy">
+
+          <h1>The climb to <span data-tower-top>T350</span></h1>
+          <p>Every floor to <span data-tower-top>T350</span> and the masteries it needs.</p>
+        </div>
+        <div class="tower-next-stamp"><span>Next floor</span><strong id="towerNextFloor">T1</strong><small id="towerCaptureAge">Saved account data</small></div>
+      </section>
+      <section class="tower-toolbar" aria-label="Tower filters">
+        <label><span>Start at floor</span><input id="towerStart" type="number" min="1" max="350" value="1"></label>
+        <label class="tower-check"><input id="towerShowDone" type="checkbox"><span>Show completed floors</span></label>
+        <div id="towerSyncState" class="tower-sync-state"><span></span><strong>Saved account</strong><small>Extension not connected</small></div>
+      </section>
+      <section id="towerSummary" class="tower-summary" aria-label="Tower progress summary"></section>
+      <section id="towerRail" class="tower-rail"></section>
+    </section>
+
+    <section id="trips" class="view">
+      <section class="page-intro"><h1>Your trips</h1><p>Add where you will go and what you will spend. Everything you bring home is added up below.</p></section>
+      <div id="tripsBody" class="trips-body"></div>
+    </section>
+
+    <section id="quests" class="view">
+      <section class="quest-hero">
+        <div><h1>Quests</h1><p>Every questline and what each step needs.</p></div>
+      </section>
+      <section id="questSummary" class="quest-summary" aria-label="Main quest summary"></section>
+      <section class="quest-toolbar" aria-label="Quest filters">
+        <label class="quest-search"><span>Find a quest or required item</span><input id="questSearch" name="quest-search" type="search" autocomplete="off" placeholder="Quest name or item…"></label>
+        <div class="quest-filters" role="group" aria-label="Quest status">
+          <button type="button" data-quest-filter="unfinished">Not Done</button>
+          <button type="button" data-quest-filter="available">Available Now</button>
+          <button type="button" data-quest-filter="completed">Completed</button>
+          <button class="active" type="button" data-quest-filter="all">All</button>
+        </div>
+        <div class="quest-filters" role="group" aria-label="Kind of quest">
+          <button class="active" type="button" data-quest-kind="any">Every quest</button>
+          <button type="button" data-quest-kind="story">Story and side</button>
+          <button type="button" data-quest-kind="events">Events</button>
+        </div>
+        <strong id="questCount" class="quest-count"></strong>
+      </section>
+      <aside id="questAccountNote" class="quest-account-note" aria-live="polite"></aside>
+      <section id="questLines" class="quest-lines"></section>
+    </section>
+
+    <section id="inventory" class="view inventory-page">
+      <section class="inventory-intro">
+        <div><h1>On hand. Still needed.</h1><p id="inventoryTracking" class="inventory-tracking"></p></div>
+      </section>
+      <section class="inventory-owned-section">
+        <header class="inventory-section-heading"><div><h2>Your inventory</h2></div><div id="inventorySummary" class="inventory-summary" aria-live="polite"></div></header>
+        <div class="inventory-toolbar"><label class="inventory-search"><span>Find an item</span><input id="inventorySearch" name="inventory-search" type="search" autocomplete="off" placeholder="Item name…"></label></div>
+        <div id="inventoryOwned" class="inventory-owned"></div>
+      </section>
+    </section>
+
+    <section id="mining" class="view">
+      <section class="page-intro">
+
+        <h1>Below the farm</h1>
+        <p>What each mine drops, and what that makes.</p>
+      </section>
+
+      <section id="mineGrid" class="mine-list" aria-label="Mines"></section>
+    </section>
+
+    <section id="items" class="view">
+      <section class="items-board">
+        <div class="items-copy">
+          <h1>Every item in the game</h1>
+          <p>Where it comes from, what it makes, and who still wants it.</p>
+        </div>
+        <div class="items-controls">
+          <label class="field search-field"><span>Find an item</span><input id="itemsSearch" type="search" name="items-search" placeholder="Ancient Pickaxe…" autocomplete="off"></label>
+          <div id="itemsFilters" class="items-filters" role="group" aria-label="Filter items"></div>
+        </div>
+      </section>
+      <div class="items-layout">
+        <aside aria-label="Item index">
+          <div id="itemsCount" class="items-count"></div>
+          <div id="itemsResults" class="items-results"></div>
+        </aside>
+        <section id="itemsDetail" class="items-detail" aria-live="polite"></section>
+      </div>
+    </section>
+
+    <section id="places" class="view">
+      <section class="page-intro">
+        <h1>Where you spend it</h1>
+        <p>Pick what you will spend and see what each place gives back.</p>
+      </section>
+
+      <section id="placesBody" aria-label="Explore and fishing locations"></section>
+    </section>
+
+  </main>
+  <footer class="site-footer">
+    <p id="footer" class="footer">Farm RPG Calculator is fan-made and is not affiliated with Farm RPG.</p>
+  </footer>
+
+  <script src="data/data.js?v=20261008-1"></script>
+  <script src="data/extra-items.js?v=20261201-1"></script>
+  <script src="data/knowledge.js?v=20261007-1"></script>
+  <script src="data/personal-tower.js?v=20260920-1"></script>
+  <script src="data/tower-floors.js?v=20260911-4"></script>
+  <script src="data/main-quests.js?v=20261201-1"></script>
+  <script src="data/personal-quests.js?v=20261112-1"></script>
+  <script src="data/quest-sagas.js?v=20260904-2"></script>
+  <script src="data/item-art.js?v=20260905-1"></script>
+  <script src="data/item-library.js?v=20260905-1"></script>
+  <script src="data/item-info.js?v=20261201-1"></script>
+  <script src="data/location-intel.js?v=20260901-2"></script>
+  <script src="data/new-items.js?v=20260831-1"></script>
+  <script src="data/mining-capture-items.js?v=20260901-3"></script>
+  <script src="data/workbook-rates.js?v=20260929-1"></script>
+  <script src="data/item-sources.js?v=20261008-2"></script>
+  <script src="data/place-order.js?v=20260929-1"></script>
+  <script src="data/owner-workbook.js?v=20260906-2"></script>
+  <script src="data/location-rates.js?v=20260905-1"></script>
+  <script src="data/event-places.js?v=20261007-1"></script>
+  <script src="data/event-drops.js?v=20261008-1"></script>
+  <script src="data/tradeable.js?v=20260903-1"></script>
+  <script src="data/community-extras.js?v=20260922-1"></script>
+  <script src="data/wishing-well.js?v=20260921-3"></script>
+  <script src="data/player-facts.js?v=20261228-1"></script>
+  <script src="js/account-source.js?v=20261007-4"></script>
+  <script src="collectors/account-importer/shared/numbers.js?v=20260904-1"></script>
+  <script src="collectors/account-importer/shared/sanitize.js?v=20260904-1"></script>
+  <script src="collectors/account-importer/shared/textparse.js?v=20260904-1"></script>
+  <script src="collectors/account-importer/shared/schema.js?v=20260904-1"></script>
+  <script src="collectors/account-importer/shared/merge.js?v=20260904-1"></script>
+  <script src="js/containers.js?v=20261001-1"></script>
+  <script src="js/engine.js?v=20261008-1"></script>
+  <script src="js/item-art.js?v=20260905-1"></script>
+  <script src="js/quest-model.js?v=20261208-1"></script>
+  <script src="js/app.js?v=20261227-1"></script>
+  <script src="js/mining-page.js?v=20260911-5"></script>
+  <script src="js/locations-page.js?v=20261008-3"></script>
+  <script src="js/trips-page.js?v=20261008-4"></script>
+  <script src="js/quests-page.js?v=20261008-2"></script>
+  <script src="js/gather-model.js?v=20261007-1"></script>
+  <script src="js/inventory-page.js?v=20261008-1"></script>
+  <script src="js/items-page.js?v=20261208-1"></script>
+  <script src="js/tracker.js?v=20261112-1"></script>
+  <script src="js/sync-guide.js?v=20261009-1"></script>
+</body>
+</html>
